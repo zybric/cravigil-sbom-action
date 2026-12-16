@@ -1,0 +1,64 @@
+name: "CRAVigil EU CRA SBOM & KEV Check"
+description: "Check lockfiles & CycloneDX/SPDX SBOMs against CISA KEV, ENISA EUVD & BSI TR-03183-2 for EU CRA Article 14 readiness."
+author: "CRAVigil"
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  path:
+    description: "File or directory inside the workspace to scan (auto-detects supported lockfiles and CycloneDX/SPDX JSON SBOMs)."
+    required: false
+    default: "."
+  fail-on-kev:
+    description: "Fail the workflow if any actively exploited CISA KEV or ENISA EUVD vulnerability match is found."
+    required: false
+    default: "true"
+  bsi-min-grade:
+    description: "Optional minimum BSI TR-03183-2 readiness grade (A, B, C, D, or F). Fail the workflow if the overall grade is lower."
+    required: false
+    default: ""
+  sarif-file:
+    description: "Optional output path inside the workspace to write a SARIF 2.1.0 report for GitHub Code Scanning."
+    required: false
+    default: ""
+  cravigil-api-key:
+    description: "Optional CRAVigil Workspace API Key to archive the parsed release snapshot to CRAVigil for 24/7 post-release monitoring. Leave empty for 100% local/public-feed mode with zero calls to CRAVigil."
+    required: false
+    default: ""
+  cravigil-api-url:
+    description: "Optional HTTPS CRAVigil ingest endpoint URL (used only when cravigil-api-key is provided)."
+    required: false
+    default: "https://cravigil.zybric.com/api/cra/ingest"
+  release-tag:
+    description: "Optional release tag override when syncing to CRAVigil (defaults to GITHUB_REF_NAME)."
+    required: false
+    default: ""
+  repository:
+    description: "Optional owner/repo override when syncing to CRAVigil (defaults to GITHUB_REPOSITORY)."
+    required: false
+    default: ""
+
+outputs:
+  grade:
+    description: "Overall EU CRA & BSI TR-03183-2 readiness grade (A, B, C, D, or F)."
+  bsi-score:
+    description: "Numeric BSI TR-03183-2 & EU CRA readiness score (0 to 100)."
+  components-count:
+    description: "Total number of parsed software components."
+  kev-count:
+    description: "Number of actively exploited CISA KEV matches."
+  euvd-count:
+    description: "Number of actively exploited ENISA EUVD matches."
+  osv-count:
+    description: "Total number of OSV.dev vulnerability findings."
+  files-scanned:
+    description: "Comma-separated list of workspace-relative lockfile and SBOM paths scanned."
+  sarif-path:
+    description: "Workspace-relative path to the generated SARIF 2.1.0 file, or empty if sarif-file was not set."
+  summary-json:
+    description: "Compact JSON summary containing grade, score, counts, feed statuses, feed warnings, and check results."
+
+runs:
+  using: "node20"
+  main: "dist/index.mjs"
