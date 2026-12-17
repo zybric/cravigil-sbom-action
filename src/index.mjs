@@ -181,6 +181,7 @@ export const runAction = async ({
     const summaryMarkdown = buildStepSummaryMarkdown({
       enrichment,
       filesScanned,
+      hasApiKey: Boolean(cravigilApiKey),
       ingestResult,
       parsed: aggregated,
       score,

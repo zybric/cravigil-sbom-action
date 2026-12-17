@@ -1,10 +1,20 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { buildIngestPayload, syncSnapshotToCravigil } from "../src/ingest.mjs";
 import { parseCraInput } from "../src/parsers.mjs";
 import { buildSarifReport, buildStepSummaryMarkdown } from "../src/reports.mjs";
 import { scoreCraReadiness } from "../src/scorer.mjs";
+
+const ACTION_ROOT = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  ".."
+);
+const CJK_RE = /[\u4e00-\u9fff]/u;
+const FORBIDDEN_VENDOR_RE = new RegExp(["cr", "eem"].join(""), "iu");
 
 const REPO_CONTRACT_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u;
 const TAG_CONTRACT_RE = /^[A-Za-z0-9._/@+-]+$/u;
@@ -199,5 +209,208 @@ describe("SARIF 2.1.0, Markdown summary, and CRAVigil /api/cra/ingest contract",
     assert.equal(sentBody.repoFullName, "acme-eu/platform");
     assert.equal(sentBody.tagName, "v2.4.1");
     assert.equal(sentBody.commitSha, "abcdef123456");
+  });
+
+  it("renders dynamic Post-Release EU CRA Article 14 Coverage Notice for KEV/EUVD hit, low BSI grade, or missing API key, and stays concise for clean synced builds", () => {
+    const cleanCdx = parseCraInput({
+      content: JSON.stringify({
+        bomFormat: "CycloneDX",
+        components: [
+          {
+            "bom-ref": "pkg:npm/zod@3.23.8",
+            hashes: [{ alg: "SHA-256", content: "a".repeat(64) }],
+            licenses: [{ license: { id: "MIT" } }],
+            name: "zod",
+            purl: "pkg:npm/zod@3.23.8",
+            type: "library",
+            version: "3.23.8",
+          },
+        ],
+        dependencies: [
+          { dependsOn: ["pkg:npm/zod@3.23.8"], ref: "root:app@1.0.0" },
+        ],
+        metadata: {
+          component: {
+            "bom-ref": "root:app@1.0.0",
+            name: "clean-app",
+            type: "application",
+            version: "1.0.0",
+          },
+          supplier: { name: "Acme EU" },
+          timestamp: "2026-12-17T08:00:00Z",
+        },
+        specVersion: "1.5",
+        version: 1,
+      }),
+      filename: "bom.cdx.json",
+    }).data;
+
+    const cleanEnrichment = {
+      enrichmentTruncated: false,
+      euvdFeedStatus: "live",
+      euvdMatchCount: 0,
+      feedWarnings: [],
+      findings: [],
+      kevFeedStatus: "live",
+      kevMatchCount: 0,
+      osvFeedStatus: "live",
+      queriedComponentCount: 1,
+      uniqueVulnerabilityCount: 0,
+    };
+
+    const cleanScore = scoreCraReadiness(cleanCdx, cleanEnrichment);
+
+    // 1. Clean scan WITHOUT cravigil-api-key -> shows Post-Release Coverage Notice
+    const noKeySummary = buildStepSummaryMarkdown({
+      enrichment: cleanEnrichment,
+      filesScanned: ["bom.cdx.json"],
+      hasApiKey: false,
+      ingestResult: { attempted: false, ok: true },
+      parsed: cleanCdx,
+      score: cleanScore,
+    });
+    assert.match(
+      noKeySummary,
+      /Post-Release EU CRA Article 14 Coverage Notice/u
+    );
+    assert.match(noKeySummary, /https:\/\/cravigil\.zybric\.com\/pricing/u);
+    assert.match(noKeySummary, /Auto EU VAT Invoice/u);
+    assert.match(noKeySummary, /cravigil-api-key/u);
+    assert.match(noKeySummary, /release-tag/u);
+    assert.equal(FORBIDDEN_VENDOR_RE.test(noKeySummary), false);
+
+    // 2. Clean scan (BSI >= 80) WITH cravigil-api-key -> concise footer, no noisy upsell table
+    const syncedCleanSummary = buildStepSummaryMarkdown({
+      enrichment: cleanEnrichment,
+      filesScanned: ["bom.cdx.json"],
+      hasApiKey: true,
+      ingestResult: {
+        attempted: true,
+        ok: true,
+        releaseSbomId: "rel_123",
+        repoFullName: "acme/app",
+        tagName: "v1.1.0",
+      },
+      parsed: cleanCdx,
+      score: cleanScore,
+    });
+    assert.doesNotMatch(
+      syncedCleanSummary,
+      /Post-Release EU CRA Article 14 Coverage Notice/u
+    );
+    assert.match(syncedCleanSummary, /Release snapshot monitored by/u);
+
+    // 3. Low BSI grade (< 80) WITH cravigil-api-key -> still shows Post-Release Coverage Notice
+    const rawLock = parseCraInput({
+      content: "requests==2.32.3\n",
+      filename: "requirements.txt",
+    }).data;
+    const lowBsiScore = scoreCraReadiness(rawLock, cleanEnrichment);
+    assert.ok(lowBsiScore.score < 80);
+
+    const lowBsiSummary = buildStepSummaryMarkdown({
+      enrichment: cleanEnrichment,
+      filesScanned: ["requirements.txt"],
+      hasApiKey: true,
+      ingestResult: {
+        attempted: true,
+        ok: true,
+        releaseSbomId: "rel_456",
+        repoFullName: "acme/app",
+        tagName: "v1.1.0",
+      },
+      parsed: rawLock,
+      score: lowBsiScore,
+    });
+    assert.match(
+      lowBsiSummary,
+      /Post-Release EU CRA Article 14 Coverage Notice/u
+    );
+
+    // 4. KEV/EUVD hit WITH cravigil-api-key -> shows Post-Release Coverage Notice
+    const kevEnrichment = {
+      ...cleanEnrichment,
+      kevMatchCount: 1,
+      findings: [
+        {
+          aliases: ["CVE-2024-99999"],
+          componentBomRef: "pkg:npm/zod@3.23.8",
+          componentName: "zod",
+          componentVersion: "3.23.8",
+          cveIds: ["CVE-2024-99999"],
+          cvssScore: 9.8,
+          fixedVersions: ["3.24.0"],
+          id: "GHSA-test-9999",
+          isEuvdExploited: false,
+          isKev: true,
+          referenceUrl: "https://osv.dev/vulnerability/GHSA-test-9999",
+          severity: "CRITICAL",
+          summary: "Exploited vulnerability",
+        },
+      ],
+    };
+    const kevScore = scoreCraReadiness(cleanCdx, kevEnrichment);
+    const kevSummary = buildStepSummaryMarkdown({
+      enrichment: kevEnrichment,
+      filesScanned: ["bom.cdx.json"],
+      hasApiKey: true,
+      ingestResult: {
+        attempted: true,
+        ok: true,
+        releaseSbomId: "rel_789",
+        repoFullName: "acme/app",
+        tagName: "v1.1.0",
+      },
+      parsed: cleanCdx,
+      score: kevScore,
+    });
+    assert.match(kevSummary, /Post-Release EU CRA Article 14 Coverage Notice/u);
+    assert.equal(FORBIDDEN_VENDOR_RE.test(kevSummary), false);
+  });
+
+  it("maintains strict MIT public repository hygiene (zero forbidden payment-vendor or Chinese strings)", () => {
+    const filesToScan = [];
+
+    const walk = (dirPath) => {
+      for (const entry of readdirSync(dirPath)) {
+        if (entry === "node_modules" || entry === ".git") {
+          continue;
+        }
+
+        const full = path.join(dirPath, entry);
+        const rel = path.relative(ACTION_ROOT, full).split(path.sep).join("/");
+
+        if (rel === "scripts/export-public.mjs") {
+          continue;
+        }
+
+        const stat = statSync(full);
+
+        if (stat.isDirectory()) {
+          walk(full);
+        } else {
+          filesToScan.push(full);
+        }
+      }
+    };
+
+    walk(ACTION_ROOT);
+    assert.ok(filesToScan.length > 0);
+
+    for (const filePath of filesToScan) {
+      const content = readFileSync(filePath, "utf-8");
+      const rel = path.relative(ACTION_ROOT, filePath);
+
+      assert.equal(
+        FORBIDDEN_VENDOR_RE.test(content),
+        false,
+        `Forbidden payment-vendor reference found in ${rel}`
+      );
+      assert.equal(
+        CJK_RE.test(content),
+        false,
+        `Chinese characters found in ${rel}`
+      );
+    }
   });
 });

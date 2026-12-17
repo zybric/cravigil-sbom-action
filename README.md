@@ -1,6 +1,6 @@
 # CRAVigil EU CRA SBOM & KEV Check
 
-[![EU CRA Article 14](https://img.shields.io/badge/EU%20CRA-Article%2014%20Ready-2563EB?style=flat-square)](https://cravigil.zybric.com) [![BSI TR-03183-2](https://img.shields.io/badge/BSI-TR--03183--2%20v2.0-0F172A?style=flat-square)](https://zybric.com/tools/eu-cra-sbom-readiness-checker) [![License: MIT](https://img.shields.io/badge/License-MIT-16A34A?style=flat-square)](LICENSE) [![Node 20 Zero Dependencies](https://img.shields.io/badge/Runtime-Node%2020%20Zero--Deps-0D9488?style=flat-square)](action.yml)
+[![EU CRA Article 14](https://img.shields.io/badge/EU%20CRA-Article%2014%20Ready-2563EB?style=flat-square)](https://cravigil.zybric.com) [![BSI TR-03183-2](https://img.shields.io/badge/BSI-TR--03183--2%20v2.0-0F172A?style=flat-square)](https://cravigil.zybric.com/check) [![License: MIT](https://img.shields.io/badge/License-MIT-16A34A?style=flat-square)](LICENSE) [![Node 20 Zero Dependencies](https://img.shields.io/badge/Runtime-Node%2020%20Zero--Deps-0D9488?style=flat-square)](action.yml)
 
 Free, MIT-licensed, zero-runtime-dependency GitHub Action that checks your repository lockfiles and CycloneDX/SPDX SBOMs against **CISA KEV**, **ENISA EUVD**, **OSV.dev**, and **BSI TR-03183-2** for **EU Cyber Resilience Act (Regulation (EU) 2024/2847) Article 14** readiness.
 
@@ -167,8 +167,8 @@ If any upstream feed is unreachable or degraded, the Action explicitly flags the
 
 A CI check can only catch vulnerabilities that are already known **at build time**. Under **EU CRA Article 14**, if a dependency you shipped six months ago in `v1.4.2` is added to CISA KEV or ENISA EUVD at 3:00 AM, your **24-hour ENISA early-warning clock** starts immediately — even if nobody opens a Pull Request.
 
-- **Try the free browser checker (no signup):** [EU CRA SBOM Readiness Checker](https://zybric.com/tools/eu-cra-sbom-readiness-checker)
-- **Monitor shipped releases 24/7:** [CRAVigil](https://cravigil.zybric.com) archives immutable release SBOM snapshots, continuously correlates every shipped version against CISA KEV + ENISA EUVD + OSV.dev, tracks 24h / 72h Article 14 SLA countdowns, and generates CycloneDX VEX and ENISA early-warning drafts.
+- **Try the free browser checker (no signup):** [EU CRA SBOM Readiness Checker](https://cravigil.zybric.com/check)
+- **Monitor shipped releases 24/7:** [CRAVigil](https://cravigil.zybric.com/pricing) archives immutable release SBOM snapshots, continuously correlates every shipped version against CISA KEV + ENISA EUVD + OSV.dev, tracks 24h / 72h Article 14 SLA countdowns, and generates CycloneDX VEX and ENISA early-warning drafts (Auto EU VAT Invoice).
 
 ---
 

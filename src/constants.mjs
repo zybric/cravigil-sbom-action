@@ -1,11 +1,11 @@
 export const ACTION_NAME = "CRAVigil EU CRA SBOM & KEV Check";
-export const ACTION_VERSION = "1.0.0";
+export const ACTION_VERSION = "1.1.0";
 
 export const DEFAULT_CRAVIGIL_API_URL =
   "https://cravigil.zybric.com/api/cra/ingest";
 export const CRAVIGIL_HOME_URL = "https://cravigil.zybric.com";
-export const CRAVIGIL_CHECKER_URL =
-  "https://zybric.com/tools/eu-cra-sbom-readiness-checker";
+export const CRAVIGIL_CHECKER_URL = "https://cravigil.zybric.com/check";
+export const CRAVIGIL_PRICING_URL = "https://cravigil.zybric.com/pricing";
 
 export const CISA_KEV_FEED_URL =
   "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json";

@@ -10,13 +10,13 @@ import { fileURLToPath } from "node:url";
 // --- constants.mjs ---
 
 const ACTION_NAME = "CRAVigil EU CRA SBOM & KEV Check";
-const ACTION_VERSION = "1.0.0";
+const ACTION_VERSION = "1.1.0";
 
 const DEFAULT_CRAVIGIL_API_URL =
   "https://cravigil.zybric.com/api/cra/ingest";
 const CRAVIGIL_HOME_URL = "https://cravigil.zybric.com";
-const CRAVIGIL_CHECKER_URL =
-  "https://zybric.com/tools/eu-cra-sbom-readiness-checker";
+const CRAVIGIL_CHECKER_URL = "https://cravigil.zybric.com/check";
+const CRAVIGIL_PRICING_URL = "https://cravigil.zybric.com/pricing";
 
 const CISA_KEV_FEED_URL =
   "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json";
@@ -5713,6 +5713,7 @@ const buildSarifReport = ({ enrichment, parsed, score }) => {
 const buildStepSummaryMarkdown = ({
   enrichment,
   filesScanned,
+  hasApiKey,
   ingestResult,
   parsed,
   score,
@@ -5863,10 +5864,46 @@ const buildStepSummaryMarkdown = ({
     lines.push("");
   }
 
+  const hasExploitedHits =
+    enrichment.kevMatchCount > 0 || enrichment.euvdMatchCount > 0;
+  const isLowBsiGrade = score.score < 80;
+  const isApiKeyConfigured = Boolean(hasApiKey || ingestResult?.attempted);
+  const showPostReleaseCoverageNotice =
+    hasExploitedHits || isLowBsiGrade || !isApiKeyConfigured;
+
   lines.push("---");
-  lines.push(
-    `_CI checks only catch vulnerabilities known at build time. For 24/7 post-release CISA KEV & ENISA EUVD monitoring across already-shipped releases and 24-hour Article 14 drafts, visit [CRAVigil](${CRAVIGIL_HOME_URL})._`
-  );
+
+  if (showPostReleaseCoverageNotice) {
+    lines.push("### ⚠️ Post-Release EU CRA Article 14 Coverage Notice");
+    lines.push(
+      "> **CI actions stop running after you ship.** Under EU CRA Article 14 (active since **September 11, 2026**), manufacturers must file an ENISA early warning within **24 hours** when an actively exploited CVE hits *any previously shipped version still on the EU market*."
+    );
+    lines.push("");
+    lines.push(
+      "| What You Have Today (Free MIT Action) | Unlock with CRAVigil (Zero Self-Hosted Java/Postgres) |"
+    );
+    lines.push("| :--- | :--- |");
+    lines.push(
+      "| Build-time BSI TR-03183-2 + CISA KEV / ENISA EUVD check | **24/7 continuous 30-min watch** across every archived release tag |"
+    );
+    lines.push(
+      "| Point-in-time PR pass/fail & SARIF export | **Immutable 24h Article 14 SLA clock** + Slack/Teams/Webhook alerts |"
+    );
+    lines.push(
+      "| Manual transitive CVE triage | **Call-Graph AI VEX drafts** (`not_affected` citations) + **24h/72h ENISA SRP pre-filler** |"
+    );
+    lines.push("");
+    lines.push(
+      "- **Archive this release tag automatically:** add `cravigil-api-key: ${{ secrets.CRAVIGIL_API_KEY }}` and `release-tag: ${{ github.ref_name }}`"
+    );
+    lines.push(
+      `- **Self-Serve Pricing (Auto EU VAT Invoice):** Free (1 private repo) · Starter **$49/mo** · **Founding Annual Pro [$299/yr](${CRAVIGIL_PRICING_URL})** *(save $1,249/yr vs. monthly Pro · 84% less than sbomify Business)*`
+    );
+  } else {
+    lines.push(
+      `_Release snapshot monitored by [CRAVigil](${CRAVIGIL_HOME_URL}) · BSI TR-03183-2 Grade **${escapeMarkdownCell(score.grade)}** (${score.score}/100) · 0 CISA KEV / ENISA EUVD hits._`
+    );
+  }
 
   return `${lines.join("\n")}\n`;
 };
@@ -6367,6 +6404,7 @@ export const runAction = async ({
     const summaryMarkdown = buildStepSummaryMarkdown({
       enrichment,
       filesScanned,
+      hasApiKey: Boolean(cravigilApiKey),
       ingestResult,
       parsed: aggregated,
       score,

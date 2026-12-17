@@ -1,6 +1,6 @@
 {
   "name": "cravigil-sbom-action",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Zero-dependency Node 20 GitHub Action to check lockfiles and CycloneDX/SPDX SBOMs against CISA KEV, ENISA EUVD, OSV.dev, and BSI TR-03183-2 for EU CRA Article 14 readiness.",
   "license": "MIT",
